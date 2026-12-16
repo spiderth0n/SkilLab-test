@@ -349,7 +349,8 @@ def golden_run(golden: str = typer.Option("evals/golden/golden.yaml", "--golden"
                skill: list[str] = typer.Option(None, "--skill", help="Only these skill ids (default: the whole golden set)"),
                rubrics: str = typer.Option(None, "--rubrics"), out: str = typer.Option("golden-results.json", "--out"),
                seed: int = typer.Option(None, "--seed"), temperature: float = typer.Option(None, "--temperature"),
-               num_ctx: int = typer.Option(None, "--num-ctx"), max_tokens: int = typer.Option(None, "--max-tokens")) -> None:
+               num_ctx: int = typer.Option(None, "--num-ctx"), max_tokens: int = typer.Option(None, "--max-tokens"),
+               samples: int = typer.Option(None, "--samples", help="Replies per input (seeds seed, seed+1, ...); scores are means")) -> None:
     """Run skills against the model and score every output with its rubric. Writes the full results JSON."""
     from .golden import find_skill_dir, golden_pairs, load_golden, load_rubric, rubric_path, run_rubrics, stderr_log
 
@@ -363,7 +364,10 @@ def golden_run(golden: str = typer.Option("evals/golden/golden.yaml", "--golden"
             pairs.append((r, find_skill_dir(g["_skills_root"], r.skill, r.path)))
     else:
         pairs = golden_pairs(g, list(skill) if skill else None)
-    res = run_rubrics(pairs, model or g.get("model") or "fake", judge, _gen_opts(g, seed, temperature, num_ctx, max_tokens), log=stderr_log)
+    gen = _gen_opts(g, seed, temperature, num_ctx, max_tokens)
+    if samples:
+        gen["samples"] = samples
+    res = run_rubrics(pairs, model or g.get("model") or "fake", judge, gen, log=stderr_log)
     Path(out).write_text(json.dumps(res, indent=2), encoding="utf-8")
     _print_summary(res)
     typer.echo(f"results: {out}")
@@ -384,13 +388,16 @@ def golden_score(results: str = typer.Argument("golden-results.json"), as_json: 
             r = load_rubric(rubric_path(g["_rubrics"], s["skill"]))
             crit = {c.id: c for c in r.criteria}
             for e in s["inputs"]:
-                got = tot = 0.0
-                for c in e["checks"]:
-                    if c["kind"] != "judge" and c["id"] in crit:
-                        c["passed"], c["detail"] = check(crit[c["id"]], e["output"], e["prompt"], None)
-                    tot += c["weight"]
-                    got += c["weight"] if c["passed"] else 0
-                e["score"] = round(100 * got / tot, 2) if tot else 0.0
+                smps = e.get("samples") or [e]
+                for smp in smps:
+                    got = tot = 0.0
+                    for c in smp["checks"]:
+                        if c["kind"] != "judge" and c["id"] in crit:
+                            c["passed"], c["detail"] = check(crit[c["id"]], smp["output"], e["prompt"], None)
+                        tot += c["weight"]
+                        got += c["weight"] if c["passed"] else 0
+                    smp["score"] = round(100 * got / tot, 2) if tot else 0.0
+                e["score"] = round(sum(x["score"] for x in smps) / len(smps), 2)
             s["score"] = round(sum(e["score"] for e in s["inputs"]) / len(s["inputs"]), 2)
         res["summary"] = summarize(res["skills"])
     if as_json:

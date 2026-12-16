@@ -7,7 +7,9 @@ answers pass/fail in JSON. An input scores sum(weight of passed criteria) / sum(
 a skill scores the mean of its inputs; the golden score is the mean of the skill scores.
 
 The gate: a new skill (not in the baseline) ships only if its score is at least the baseline threshold (see
-threshold_from); a changed golden skill ships only if it stays within the regression tolerance of its own baseline score.
+threshold_from); a changed golden skill ships only if it stays within max(regression tolerance, its baseline sample spread)
+of its own baseline score. Each input runs gen["samples"] times with seeds seed, seed+1, ... and scores are means, because
+a small model on different CPUs gives different replies even at temperature 0 with a fixed seed.
 """
 
 from __future__ import annotations
@@ -32,10 +34,10 @@ from .providers import resolve_provider
 from .skill import SkillError, parse_skill_md
 
 PROTOCOL = "skill-as-system-prompt/v1"
-DEFAULT_GEN = {"temperature": 0.0, "seed": 42, "num_ctx": 8192, "max_tokens": 768}
+DEFAULT_GEN = {"temperature": 0.0, "seed": 42, "num_ctx": 8192, "max_tokens": 768, "samples": 1}
 DETERMINISTIC = ("contains", "contains_any", "not_contains", "regex", "not_regex", "min_words", "max_words", "code_block")
 KINDS = (*DETERMINISTIC, "judge")
-DEFAULT_THRESHOLD = {"percentile": 25, "margin": 5.0, "floor": 40.0, "regression_tolerance": 10.0}
+DEFAULT_THRESHOLD = {"percentile": 25, "margin": 5.0, "floor": 40.0, "regression_tolerance": 15.0}
 
 SYSTEM_PREFIX = (
     "You are an assistant working inside the SkilLab skill below. Follow its instructions, its output shape and its "
@@ -404,20 +406,34 @@ def build_system(skill_dir: Path) -> str:
 
 
 def run_skill(r: Rubric, skill_dir: Path, model, judge, gen: dict, log=None) -> dict:
+    """Run every input gen["samples"] times (seeds seed, seed+1, ...) and score each reply; scores are sample means."""
     system = build_system(skill_dir)
+    n = max(1, int(gen.get("samples", 1) or 1))
     t0 = time.time()
     entries = []
+    per_sample = [[] for _ in range(n)]
     for inp in r.inputs:
-        t1 = time.time()
-        output = model.chat([{"role": "system", "content": system}, {"role": "user", "content": inp["prompt"]}], gen)
-        gen_s = round(time.time() - t1, 1)
-        e = score_output(r, inp, output, judge)
-        e.update(prompt=inp["prompt"], output=output, gen_seconds=gen_s)
-        entries.append(e)
+        samples = []
+        for k in range(n):
+            g = dict(gen, seed=int(gen.get("seed", 42)) + k)
+            t1 = time.time()
+            output = model.chat([{"role": "system", "content": system}, {"role": "user", "content": inp["prompt"]}], g)
+            e = score_output(r, inp, output, judge)
+            e.update(seed=g["seed"], output=output, gen_seconds=round(time.time() - t1, 1))
+            samples.append(e)
+            per_sample[k].append(e["score"])
+        entry = {"input": inp["id"], "prompt": inp["prompt"], "score": round(statistics.fmean(x["score"] for x in samples), 2),
+                 "output": samples[0]["output"], "checks": samples[0]["checks"], "gen_seconds": samples[0]["gen_seconds"]}
+        if n > 1:
+            entry["samples"] = samples
+        entries.append(entry)
         if log:
-            log(f"  {r.skill}/{inp['id']}: {e['score']:.1f} ({gen_s}s)")
+            log(f"  {r.skill}/{inp['id']}: {entry['score']:.1f}" + (f" (samples {[x['score'] for x in samples]})" if n > 1 else f" ({entry['gen_seconds']}s)"))
     score = round(statistics.fmean(e["score"] for e in entries), 2) if entries else 0.0
-    return {"skill": r.skill, "tier": r.tier, "path": str(skill_dir), "score": score, "inputs": entries, "seconds": round(time.time() - t0, 1)}
+    sample_scores = [round(statistics.fmean(v), 2) for v in per_sample if v]
+    return {"skill": r.skill, "tier": r.tier, "path": str(skill_dir), "score": score, "sample_scores": sample_scores,
+            "spread": round(max(sample_scores) - min(sample_scores), 2) if sample_scores else 0.0,
+            "inputs": entries, "seconds": round(time.time() - t0, 1)}
 
 
 def negative_control(rubrics: list[Rubric], judge) -> dict:
@@ -439,11 +455,12 @@ def summarize(skills: list[dict]) -> dict:
     tiers: dict[str, list[float]] = {}
     for s in skills:
         tiers.setdefault(s.get("tier") or "?", []).append(s["score"])
-    det = [c for s in skills for e in s["inputs"] for c in e["checks"]]
+    det = [c for s in skills for e in s["inputs"] for smp in (e.get("samples") or [e]) for c in smp["checks"]]
     by_kind = {"deterministic": [c for c in det if c["kind"] != "judge"], "judge": [c for c in det if c["kind"] == "judge"]}
     return {
         "score": round(statistics.fmean(s["score"] for s in skills), 1) if skills else 0.0,
         "skills": {s["skill"]: s["score"] for s in skills},
+        "spread": {s["skill"]: s.get("spread", 0.0) for s in skills},
         "tiers": {t: {"score": round(statistics.fmean(v), 1), "skills": len(v)} for t, v in sorted(tiers.items())},
         "checks": {k: {"total": len(v), "passed": sum(1 for c in v if c["passed"])} for k, v in by_kind.items()},
     }
@@ -520,6 +537,7 @@ def make_baseline(results: dict, golden: dict | None = None, params: dict | None
         "score": results["summary"]["score"],
         "tiers": results["summary"]["tiers"],
         "skills": results["summary"]["skills"],
+        "spread": results["summary"].get("spread", {}),
         "checks": results["summary"]["checks"],
         "model": results["model"],
         "judge": results["judge"],
@@ -538,12 +556,14 @@ def gate(results: dict, baseline: dict) -> dict:
     for s in results["skills"]:
         reasons = []
         base = baseline.get("skills", {}).get(s["skill"])
+        skill_tol = max(tol, float((baseline.get("spread") or {}).get(s["skill"], 0.0)))
         if base is None:  # a new skill: must reach the ship threshold
             if s["score"] < thr:
                 reasons.append(f"score {s['score']:.1f} < threshold {thr:.1f}")
-        elif s["score"] < float(base) - tol:  # a golden skill: must not regress beyond the tolerance
-            reasons.append(f"score {s['score']:.1f} regressed more than {tol:.0f} points from its baseline {float(base):.1f}")
-        verdicts.append({"skill": s["skill"], "score": s["score"], "baseline": base, "passed": not reasons, "reasons": reasons})
+        elif s["score"] < float(base) - skill_tol:  # a golden skill: must not regress beyond the tolerance
+            reasons.append(f"score {s['score']:.1f} regressed more than {skill_tol:.0f} points from its baseline {float(base):.1f}")
+        verdicts.append({"skill": s["skill"], "score": s["score"], "baseline": base, "tolerance": skill_tol if base is not None else None,
+                         "passed": not reasons, "reasons": reasons})
     return {"threshold": thr, "regression_tolerance": tol, "passed": all(v["passed"] for v in verdicts), "skills": verdicts}
 
 

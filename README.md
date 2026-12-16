@@ -216,7 +216,9 @@ Run these from the root of a SkilLab-SKILLS checkout (defaults point at `evals/g
   `fake` replies with each skill's "Example output" block, for offline tests ([`examples/golden`](examples/golden)).
 - **Judge sanity check:** every run grades a canned refusal against all judge criteria and reports the false-pass rate.
 - **Ship threshold:** `max(floor 40, P25 of the golden per-skill scores - 5)` for new skills; a changed golden skill may not drop more than
-  10 points below its own baseline score. Rationale and limits: SkilLab-SKILLS `evals/golden/README.md`.
+  max(15 points, its baseline sample spread) below its own baseline score. Use --samples N (or generation.samples in
+  golden.yaml) to average N replies per input with seeds seed, seed+1, ...: a small model gives different replies on
+  different CPUs even at temperature 0 with a fixed seed. Rationale and limits: SkilLab-SKILLS `evals/golden/README.md`.
 
 ## Results and the dashboard
 

@@ -137,3 +137,30 @@ def test_init_scaffold_is_valid(tmp_path):
     assert res.exit_code == 0
     r = G.parse_rubric(yaml.safe_load((tmp_path / "r.yaml").read_text()))
     assert r.skill == "tidy-notes" and G.validate_rubric(r) == []
+
+
+class Cycling:
+    label = "cycling:test"
+
+    def __init__(self, replies):
+        self.replies, self.seeds = list(replies), []
+
+    def chat(self, messages, gen, json_mode=False):
+        self.seeds.append(gen["seed"])
+        return self.replies[(len(self.seeds) - 1) % len(self.replies)]
+
+    def info(self):
+        return {"label": self.label}
+
+
+def test_samples_average_and_spread_widen_tolerance(tmp_path):
+    d = make_skill(tmp_path, "s", "A skill for tests.")
+    r = G.Rubric(skill="s", inputs=[{"id": "a", "prompt": "p"}], criteria=[crit("contains", "yes", id="c1"), crit("contains", "ok", id="c2")])
+    m = Cycling(["yes ok", "yes", "nothing"])
+    out = G.run_skill(r, d, m, None, dict(G.DEFAULT_GEN, seed=10, samples=3))
+    assert m.seeds == [10, 11, 12]
+    assert out["sample_scores"] == [100.0, 50.0, 0.0] and out["score"] == 50.0 and out["spread"] == 100.0
+    assert len(out["inputs"][0]["samples"]) == 3
+    base = {"threshold": {"value": 60.0, "regression_tolerance": 15.0}, "skills": {"s": 80.0}, "spread": {"s": 40.0}}
+    assert G.gate({"skills": [{"skill": "s", "score": 45.0}]}, base)["passed"]  # within the 40-point spread
+    assert not G.gate({"skills": [{"skill": "s", "score": 35.0}]}, base)["passed"]
