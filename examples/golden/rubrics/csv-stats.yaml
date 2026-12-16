@@ -1,0 +1,9 @@
+skill: csv-stats
+tier: handy
+inputs:
+  - {id: sales, prompt: "Profile data/sales.csv and give me the row count"}
+criteria:
+  - {id: rows, kind: regex, weight: 2, value: 'rows?\W+\d+'}
+  - {id: mean, kind: contains_any, weight: 1, value: ["mean", "average"]}
+  - {id: substantive, kind: min_words, weight: 1, value: 3}
+  - {id: on-task, kind: judge, weight: 2, value: "reports the row count and summary statistics of the csv"}

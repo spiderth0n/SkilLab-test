@@ -286,6 +286,192 @@ def demo(examples: str = typer.Option("examples", "--examples"), out: str = type
     typer.echo(suggestions_block([f"open {info['index']}", "skillab-test chat", "skillab-test test examples/pdf-helper"]))
 
 
+# --------------------------------------------------------------------------- golden set
+
+golden_app = typer.Typer(no_args_is_help=True, help="Golden-set evals: rubric-score skills against a real model, keep a baseline, gate new skills.")
+app.add_typer(golden_app, name="golden")
+
+
+def _gen_opts(golden: dict | None, seed, temperature, num_ctx, max_tokens) -> dict:
+    from .golden import DEFAULT_GEN
+
+    gen = {**DEFAULT_GEN, **((golden or {}).get("generation") or {})}
+    for k, v in (("seed", seed), ("temperature", temperature), ("num_ctx", num_ctx), ("max_tokens", max_tokens)):
+        if v is not None:
+            gen[k] = v
+    return gen
+
+
+def _print_summary(res: dict) -> None:
+    s = res["summary"]
+    typer.echo(f"golden score: {s['score']:.1f} / 100   model {res['model'].get('label')}   judge {res['judge'].get('label')}")
+    for t, v in s["tiers"].items():
+        typer.echo(f"  {t:<13} {v['score']:5.1f}  ({v['skills']} skills)")
+    for sid, sc in s["skills"].items():
+        typer.echo(f"    {sid:<36} {sc:5.1f}")
+    jc = res.get("judge_controls")
+    if jc:
+        typer.echo(f"  judge negative control: {jc['false_passes']}/{jc['judge_criteria']} false passes")
+
+
+@golden_app.command("validate")
+def golden_validate(golden: str = typer.Option("evals/golden/golden.yaml", "--golden"), rubrics: str = typer.Option(None, "--rubrics", help="Rubric folder (default: from golden.yaml)"),
+                    skill: list[str] = typer.Option(None, "--skill", help="Only these skill ids (each must have a rubric)")) -> None:
+    """Check golden.yaml and rubric files; with --skill, check that each named skill has a usable rubric."""
+    from .golden import GoldenError, find_skill_dir, load_golden, load_rubric, rubric_path, validate_rubric
+
+    g = load_golden(golden)
+    rdir = rubrics or g["_rubrics"]
+    ids = list(skill) if skill else [s["id"] for s in g["skills"]]
+    bad = 0
+    for sid in ids:
+        p = rubric_path(rdir, sid)
+        if not p.is_file():
+            typer.echo(f"FAIL {sid}: no rubric at {p} (scaffold one: skillab-test golden init <skill-folder> --out {p})")
+            bad += 1
+            continue
+        try:
+            r = load_rubric(p)
+            find_skill_dir(g["_skills_root"], r.skill, r.path)
+            probs = validate_rubric(r)
+        except GoldenError as exc:
+            probs = [str(exc)]
+        if r.skill != sid:
+            probs.append(f"rubric says skill '{r.skill}', expected '{sid}'")
+        typer.echo(("FAIL " if probs else "ok   ") + sid + (": " + "; ".join(probs) if probs else ""))
+        bad += bool(probs)
+    raise typer.Exit(1 if bad else 0)
+
+
+@golden_app.command("run")
+def golden_run(golden: str = typer.Option("evals/golden/golden.yaml", "--golden"), model: str = typer.Option(None, "--model", "-m", help="Default: model in golden.yaml"),
+               judge: str = typer.Option(None, "--judge", help="Judge model (default: same as --model; 'fake' offline)"),
+               skill: list[str] = typer.Option(None, "--skill", help="Only these skill ids (default: the whole golden set)"),
+               rubrics: str = typer.Option(None, "--rubrics"), out: str = typer.Option("golden-results.json", "--out"),
+               seed: int = typer.Option(None, "--seed"), temperature: float = typer.Option(None, "--temperature"),
+               num_ctx: int = typer.Option(None, "--num-ctx"), max_tokens: int = typer.Option(None, "--max-tokens")) -> None:
+    """Run skills against the model and score every output with its rubric. Writes the full results JSON."""
+    from .golden import find_skill_dir, golden_pairs, load_golden, load_rubric, rubric_path, run_rubrics, stderr_log
+
+    g = load_golden(golden)
+    if rubrics:
+        g["_rubrics"] = str(Path(rubrics).resolve())
+    if skill and any(s not in [x["id"] for x in g["skills"]] for s in skill):
+        pairs = []
+        for sid in skill:
+            r = load_rubric(rubric_path(g["_rubrics"], sid))
+            pairs.append((r, find_skill_dir(g["_skills_root"], r.skill, r.path)))
+    else:
+        pairs = golden_pairs(g, list(skill) if skill else None)
+    res = run_rubrics(pairs, model or g.get("model") or "fake", judge, _gen_opts(g, seed, temperature, num_ctx, max_tokens), log=stderr_log)
+    Path(out).write_text(json.dumps(res, indent=2), encoding="utf-8")
+    _print_summary(res)
+    typer.echo(f"results: {out}")
+    typer.echo(suggestions_block([f"skillab-test golden score {out}", f"skillab-test golden baseline {out}", "skillab-test golden gate --skill <id>"]))
+
+
+@golden_app.command("score")
+def golden_score(results: str = typer.Argument("golden-results.json"), as_json: bool = typer.Option(False, "--json"),
+                 rescore: bool = typer.Option(False, "--rescore", help="Re-check deterministic criteria from the stored outputs and rubrics (judge verdicts are kept)"),
+                 golden: str = typer.Option("evals/golden/golden.yaml", "--golden")) -> None:
+    """Print the score breakdown of a results file (optionally re-scoring deterministic checks)."""
+    from .golden import check, load_golden, load_rubric, rubric_path, summarize
+
+    res = json.loads(Path(results).read_text(encoding="utf-8"))
+    if rescore:
+        g = load_golden(golden)
+        for s in res["skills"]:
+            r = load_rubric(rubric_path(g["_rubrics"], s["skill"]))
+            crit = {c.id: c for c in r.criteria}
+            for e in s["inputs"]:
+                got = tot = 0.0
+                for c in e["checks"]:
+                    if c["kind"] != "judge" and c["id"] in crit:
+                        c["passed"], c["detail"] = check(crit[c["id"]], e["output"], e["prompt"], None)
+                    tot += c["weight"]
+                    got += c["weight"] if c["passed"] else 0
+                e["score"] = round(100 * got / tot, 2) if tot else 0.0
+            s["score"] = round(sum(e["score"] for e in s["inputs"]) / len(s["inputs"]), 2)
+        res["summary"] = summarize(res["skills"])
+    if as_json:
+        typer.echo(json.dumps(res["summary"], indent=2))
+    else:
+        _print_summary(res)
+
+
+@golden_app.command("baseline")
+def golden_baseline(results: str = typer.Argument("golden-results.json"), golden: str = typer.Option("evals/golden/golden.yaml", "--golden"),
+                    out: str = typer.Option(None, "--out", help="Default: the baseline path in golden.yaml")) -> None:
+    """Turn a full golden-set results file into baseline.json (score, breakdown, model digest, threshold)."""
+    from .golden import load_golden, make_baseline
+
+    g = load_golden(golden)
+    res = json.loads(Path(results).read_text(encoding="utf-8"))
+    missing = {s["id"] for s in g["skills"]} - set(res["summary"]["skills"])
+    if missing:
+        typer.echo(f"results are missing golden skills: {sorted(missing)}")
+        raise typer.Exit(1)
+    b = make_baseline(res, g)
+    target = Path(out or g["_baseline"])
+    target.write_text(json.dumps(b, indent=2) + "\n", encoding="utf-8")
+    typer.echo(f"baseline {b['score']:.1f} / 100, ship threshold {b['threshold']['value']:.1f} ({b['threshold']['rule']}) -> {target}")
+
+
+@golden_app.command("gate")
+def golden_gate(skill: list[str] = typer.Option(..., "--skill", help="Skill id(s) to gate; each needs <rubrics>/<id>.yaml"),
+                golden: str = typer.Option("evals/golden/golden.yaml", "--golden"), baseline: str = typer.Option(None, "--baseline"),
+                model: str = typer.Option(None, "--model", "-m", help="Default: the baseline's model"), judge: str = typer.Option(None, "--judge"),
+                out: str = typer.Option("golden-gate.json", "--out"), as_json: bool = typer.Option(False, "--json")) -> None:
+    """Score new or changed skills and fail (exit 1) unless each meets the baseline's ship threshold."""
+    from .golden import GoldenError, find_skill_dir, gate, load_golden, load_rubric, rubric_path, run_rubrics, stderr_log, validate_rubric
+
+    g = load_golden(golden)
+    b = json.loads(Path(baseline or g["_baseline"]).read_text(encoding="utf-8"))
+    pairs, problems = [], []
+    for sid in skill:
+        p = rubric_path(g["_rubrics"], sid)
+        try:
+            r = load_rubric(p)
+            probs = validate_rubric(r)
+            if probs:
+                raise GoldenError("; ".join(probs))
+            pairs.append((r, find_skill_dir(g["_skills_root"], r.skill, r.path)))
+        except (GoldenError, OSError) as exc:
+            problems.append(f"{sid}: {exc if p.is_file() else f'no rubric at {p}'}")
+    if problems:
+        for pr in problems:
+            typer.echo(f"FAIL {pr}")
+        raise typer.Exit(1)
+    spec = model or g.get("model") or b["model"]["label"]
+    res = run_rubrics(pairs, spec, judge, b.get("generation") or g.get("generation"), controls=False, log=stderr_log)
+    if res["model"].get("digest") and b["model"].get("digest") and res["model"]["digest"] != b["model"]["digest"]:
+        typer.echo(f"warning: model digest {res['model']['digest'][:12]} differs from the baseline's {b['model']['digest'][:12]}")
+    verdict = gate(res, b)
+    res["gate"] = verdict
+    Path(out).write_text(json.dumps(res, indent=2), encoding="utf-8")
+    if as_json:
+        typer.echo(json.dumps(verdict, indent=2))
+    else:
+        typer.echo(f"ship threshold {verdict['threshold']:.1f} (baseline {b['score']:.1f}, {b['model'].get('label')})")
+        for v in verdict["skills"]:
+            typer.echo(("PASS " if v["passed"] else "FAIL ") + f"{v['skill']}: {v['score']:.1f}" + ("" if v["passed"] else "  " + "; ".join(v["reasons"])))
+    raise typer.Exit(0 if verdict["passed"] else 1)
+
+
+@golden_app.command("init")
+def golden_init(skill_dir: str = typer.Argument(..., help="Skill folder"), out: str = typer.Option(None, "--out", help="Write here (default: print)")) -> None:
+    """Scaffold a rubric for a skill from its skill.yaml and SKILL.md. Review it before relying on it."""
+    from .golden import scaffold_rubric
+
+    text = scaffold_rubric(skill_dir)
+    if out:
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        Path(out).write_text(text, encoding="utf-8")
+        typer.echo(f"wrote {out}: replace the input with a realistic request and sharpen the criteria")
+    else:
+        typer.echo(text)
+
+
 def run() -> None:  # entry point
     try:
         app()

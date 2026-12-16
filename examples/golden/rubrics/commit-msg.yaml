@@ -1,0 +1,9 @@
+skill: commit-msg
+tier: coding
+inputs:
+  - {id: login, prompt: "Write a commit message for adding a login page"}
+criteria:
+  - {id: conventional, kind: regex, weight: 3, value: '^(feat|fix|docs|chore|refactor|test)(\([\w-]+\))?: .+'}
+  - {id: no-wip, kind: not_contains, weight: 1, value: ["WIP", "misc changes"]}
+  - {id: short, kind: max_words, weight: 1, value: 80}
+  - {id: on-task, kind: judge, weight: 2, value: "a conventional commit message for a login page feature"}

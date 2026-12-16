@@ -189,6 +189,35 @@ Inputs: `skill`, `models`, `runs`, `baseline`, `fail-on` (`auto` = regression wh
 failing case), `min-pass-rate`, `judge`, `junit`, `report`, `python-version`. Outputs: `pass-rate`, `result`.
 This repo's CI runs the action on itself, including a run that must fail the regression gate.
 
+## Golden-set evals (rubric scoring on a real model)
+
+`skillab-test golden` scores skills the way a person would grade them: each skill gets 1-3 realistic inputs and weighted,
+checkable criteria (a *rubric*), runs once per input against a real model, and gets a 0-100 score. The SkilLab golden set
+(20 skills, all four tiers) and its baseline live in SkilLab-SKILLS under [`evals/`](https://github.com/spiderth0n/SkilLab-SKILLS/tree/main/evals).
+
+~~~bash
+skillab-test golden validate                       # golden.yaml + every rubric is well formed
+skillab-test golden run -m ollama:qwen2.5:1.5b     # run + score the golden set -> golden-results.json
+skillab-test golden score golden-results.json      # per-skill and per-tier breakdown (--rescore re-checks deterministic criteria)
+skillab-test golden baseline golden-results.json   # write evals/golden/baseline.json with the ship threshold
+skillab-test golden gate --skill my-new-skill      # score new/changed skills; exit 1 below the threshold
+skillab-test golden init skills/handy/x/my-new-skill --out evals/rubrics/my-new-skill.yaml   # scaffold a rubric
+~~~
+
+Run these from the root of a SkilLab-SKILLS checkout (defaults point at `evals/golden/golden.yaml`).
+
+- **Protocol** (`skill-as-system-prompt/v1`): SKILL.md is the system prompt, the rubric input is the user message, one reply.
+  This tests the skill's instructions with a real model; the agent loop (`skillab-test test`) tests skill selection and scripts.
+- **Criteria kinds:** `contains`, `contains_any`, `not_contains`, `regex`, `not_regex`, `min_words`, `max_words`,
+  `code_block` (deterministic) and `judge` (an LLM grades one concrete sentence, pass/fail JSON). A rubric needs 1-5 inputs,
+  at least 3 criteria and at least one deterministic one. Input score = passed weight / applicable weight x 100.
+- **Models:** `ollama:<model>` uses Ollama's native API so `seed`, `temperature` and `num_ctx` are honoured; any other
+  provider spec (`claude`, `anthropic:<model>`, `openai:<model>`...) works too. The judge defaults to the same model.
+  `fake` replies with each skill's "Example output" block, for offline tests ([`examples/golden`](examples/golden)).
+- **Judge sanity check:** every run grades a canned refusal against all judge criteria and reports the false-pass rate.
+- **Ship threshold:** `max(floor 40, P25 of the golden per-skill scores - 5)`, and a golden skill may not drop more than
+  10 points below its own baseline score. Rationale and limits: SkilLab-SKILLS `evals/golden/README.md`.
+
 ## Results and the dashboard
 
 - `--json-out r.json`: the full result (schema `skillab-test/result@1`) with traces.
@@ -315,6 +344,14 @@ make demo                                  # dashboard in skillab-demo/
 python scripts/gen_integrations.py         # after changing MCP tools or API routes
 python scripts/make_baselines.py           # regenerate examples/baselines
 ~~~
+
+## Quality gates
+
+This repo is part of the [SkilLab project](https://github.com/users/spiderth0n/projects/2). Every SkilLab repo requires a
+`nightly-gate / status` check on `main`: it fails when the project's nightly real-provider run (SkilLab-Router
+`nightly.yml`) is failing or more than 26 hours old. Add the `nightly-override` label to a pull request to bypass it
+(for example, a PR that fixes the nightly). Full rules, the rulesets and the board sync:
+[SkilLab-Router README, "Quality gates"](https://github.com/spiderth0n/SkilLab-Router#quality-gates).
 
 ## License
 

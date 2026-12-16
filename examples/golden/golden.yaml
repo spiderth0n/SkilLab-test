@@ -1,0 +1,12 @@
+# A tiny golden set over the example skills, for offline tests and the docs. The real one lives in
+# SkilLab-SKILLS at evals/golden/golden.yaml.
+version: 1
+protocol: skill-as-system-prompt/v1
+rubrics: rubrics
+skills_root: ..
+baseline: baseline.json
+model: fake
+threshold: {percentile: 25, margin: 5.0, floor: 40.0, regression_tolerance: 10.0}
+skills:
+  - {id: commit-msg, tier: coding, why: "Strict, regex-checkable output format."}
+  - {id: csv-stats, tier: handy, why: "Numbers in the output can be checked exactly."}
