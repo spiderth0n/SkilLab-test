@@ -168,15 +168,13 @@ def test_samples_average_and_spread_widen_tolerance(tmp_path):
 
 
 def _golden_tree(root, rel="skills/evals/golden"):
-    import shutil
-    src = Path(__file__).resolve().parents[2] / "SkilLab-SKILLS"
-    if not (src / "evals/golden/golden.yaml").is_file():
-        pytest.skip("sibling SkilLab-SKILLS checkout not available")
     dst = root / rel
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src / "evals/golden", dst)
-    shutil.copytree(src / "skills", root / "skills/skills", dirs_exist_ok=True)
-    shutil.copytree(src / "evals/rubrics", dst.parent / "rubrics", dirs_exist_ok=True)
+    dst.mkdir(parents=True)
+    (dst / "golden.yaml").write_text(
+        "version: 1\nrubrics: ../rubrics\nskills_root: ../..\nskills:\n  - {id: commit-msg, tier: coding}\n", encoding="utf-8")
+    (dst.parent / "rubrics").mkdir()
+    (dst.parent / "rubrics" / "commit-msg.yaml").write_text((EXAMPLES / "golden" / "rubrics" / "commit-msg.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    make_skill(root / "skills" / "skills" / "coding" / "git", "commit-msg", "Write commit messages")
     return dst / "golden.yaml"
 
 
