@@ -315,12 +315,12 @@ def _print_summary(res: dict) -> None:
 
 
 @golden_app.command("validate")
-def golden_validate(golden: str = typer.Option("evals/golden/golden.yaml", "--golden"), rubrics: str = typer.Option(None, "--rubrics", help="Rubric folder (default: from golden.yaml)"),
+def golden_validate(golden: str = typer.Option(None, "--golden"), rubrics: str = typer.Option(None, "--rubrics", help="Rubric folder (default: from golden.yaml)"),
                     skill: list[str] = typer.Option(None, "--skill", help="Only these skill ids (each must have a rubric)")) -> None:
     """Check golden.yaml and rubric files; with --skill, check that each named skill has a usable rubric."""
-    from .golden import GoldenError, find_skill_dir, load_golden, load_rubric, rubric_path, validate_rubric
+    from .golden import GoldenError, find_skill_dir, load_golden, load_rubric, resolve_golden_path, rubric_path, validate_rubric
 
-    g = load_golden(golden)
+    g = load_golden(resolve_golden_path(golden))
     rdir = rubrics or g["_rubrics"]
     ids = list(skill) if skill else [s["id"] for s in g["skills"]]
     bad = 0
@@ -344,7 +344,7 @@ def golden_validate(golden: str = typer.Option("evals/golden/golden.yaml", "--go
 
 
 @golden_app.command("run")
-def golden_run(golden: str = typer.Option("evals/golden/golden.yaml", "--golden"), model: str = typer.Option(None, "--model", "-m", help="Default: model in golden.yaml"),
+def golden_run(golden: str = typer.Option(None, "--golden"), model: str = typer.Option(None, "--model", "-m", help="Default: model in golden.yaml"),
                judge: str = typer.Option(None, "--judge", help="Judge model (default: same as --model; 'fake' offline)"),
                skill: list[str] = typer.Option(None, "--skill", help="Only these skill ids (default: the whole golden set)"),
                rubrics: str = typer.Option(None, "--rubrics"), out: str = typer.Option("golden-results.json", "--out"),
@@ -352,9 +352,9 @@ def golden_run(golden: str = typer.Option("evals/golden/golden.yaml", "--golden"
                num_ctx: int = typer.Option(None, "--num-ctx"), max_tokens: int = typer.Option(None, "--max-tokens"),
                samples: int = typer.Option(None, "--samples", help="Replies per input (seeds seed, seed+1, ...); scores are means")) -> None:
     """Run skills against the model and score every output with its rubric. Writes the full results JSON."""
-    from .golden import find_skill_dir, golden_pairs, load_golden, load_rubric, rubric_path, run_rubrics, stderr_log
+    from .golden import find_skill_dir, golden_pairs, load_golden, load_rubric, resolve_golden_path, rubric_path, run_rubrics, stderr_log
 
-    g = load_golden(golden)
+    g = load_golden(resolve_golden_path(golden))
     if rubrics:
         g["_rubrics"] = str(Path(rubrics).resolve())
     if skill and any(s not in [x["id"] for x in g["skills"]] for s in skill):
@@ -377,13 +377,13 @@ def golden_run(golden: str = typer.Option("evals/golden/golden.yaml", "--golden"
 @golden_app.command("score")
 def golden_score(results: str = typer.Argument("golden-results.json"), as_json: bool = typer.Option(False, "--json"),
                  rescore: bool = typer.Option(False, "--rescore", help="Re-check deterministic criteria from the stored outputs and rubrics (judge verdicts are kept)"),
-                 golden: str = typer.Option("evals/golden/golden.yaml", "--golden")) -> None:
+                 golden: str = typer.Option(None, "--golden")) -> None:
     """Print the score breakdown of a results file (optionally re-scoring deterministic checks)."""
-    from .golden import check, load_golden, load_rubric, rubric_path, summarize
+    from .golden import check, load_golden, load_rubric, resolve_golden_path, rubric_path, summarize
 
     res = json.loads(Path(results).read_text(encoding="utf-8"))
     if rescore:
-        g = load_golden(golden)
+        g = load_golden(resolve_golden_path(golden))
         for s in res["skills"]:
             r = load_rubric(rubric_path(g["_rubrics"], s["skill"]))
             crit = {c.id: c for c in r.criteria}
@@ -407,12 +407,12 @@ def golden_score(results: str = typer.Argument("golden-results.json"), as_json: 
 
 
 @golden_app.command("baseline")
-def golden_baseline(results: str = typer.Argument("golden-results.json"), golden: str = typer.Option("evals/golden/golden.yaml", "--golden"),
+def golden_baseline(results: str = typer.Argument("golden-results.json"), golden: str = typer.Option(None, "--golden"),
                     out: str = typer.Option(None, "--out", help="Default: the baseline path in golden.yaml")) -> None:
     """Turn a full golden-set results file into baseline.json (score, breakdown, model digest, threshold)."""
-    from .golden import load_golden, make_baseline
+    from .golden import load_golden, make_baseline, resolve_golden_path
 
-    g = load_golden(golden)
+    g = load_golden(resolve_golden_path(golden))
     res = json.loads(Path(results).read_text(encoding="utf-8"))
     missing = {s["id"] for s in g["skills"]} - set(res["summary"]["skills"])
     if missing:
@@ -426,13 +426,13 @@ def golden_baseline(results: str = typer.Argument("golden-results.json"), golden
 
 @golden_app.command("gate")
 def golden_gate(skill: list[str] = typer.Option(..., "--skill", help="Skill id(s) to gate; each needs <rubrics>/<id>.yaml"),
-                golden: str = typer.Option("evals/golden/golden.yaml", "--golden"), baseline: str = typer.Option(None, "--baseline"),
+                golden: str = typer.Option(None, "--golden"), baseline: str = typer.Option(None, "--baseline"),
                 model: str = typer.Option(None, "--model", "-m", help="Default: the baseline's model"), judge: str = typer.Option(None, "--judge"),
                 out: str = typer.Option("golden-gate.json", "--out"), as_json: bool = typer.Option(False, "--json")) -> None:
     """Score new or changed skills and fail (exit 1) unless each meets the baseline's ship threshold."""
-    from .golden import GoldenError, find_skill_dir, gate, load_golden, load_rubric, rubric_path, run_rubrics, stderr_log, validate_rubric
+    from .golden import GoldenError, find_skill_dir, gate, load_golden, load_rubric, resolve_golden_path, rubric_path, run_rubrics, stderr_log, validate_rubric
 
-    g = load_golden(golden)
+    g = load_golden(resolve_golden_path(golden))
     b = json.loads(Path(baseline or g["_baseline"]).read_text(encoding="utf-8"))
     pairs, problems = [], []
     for sid in skill:

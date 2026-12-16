@@ -200,6 +200,33 @@ def load_golden(path: str | Path) -> dict:
     return data
 
 
+GOLDEN_REL = ("evals/golden/golden.yaml", "skills/evals/golden/golden.yaml")
+
+
+def resolve_golden_path(explicit: str | Path | None = None) -> Path:
+    """Find golden.yaml no matter where the command runs.
+
+    Order: explicit --golden, $SKILLAB_GOLDEN_PATH, ./evals/golden/golden.yaml, ./skills/evals/golden/golden.yaml,
+    the same two paths in parent folders, then paths next to the installed package (e.g. a sibling skills/ submodule).
+    """
+    if explicit:
+        return Path(explicit)
+    env = os.environ.get("SKILLAB_GOLDEN_PATH")
+    if env:
+        return Path(env)
+    cwd = Path.cwd()
+    for base in [cwd, *cwd.parents]:
+        for rel in GOLDEN_REL:
+            if (base / rel).is_file():
+                return base / rel
+    here = Path(__file__).resolve().parent
+    for base in [here, *here.parents]:
+        for rel in GOLDEN_REL:
+            if (base / rel).is_file():
+                return base / rel
+    return Path(GOLDEN_REL[0])
+
+
 def rubric_path(rubrics_dir: str | Path, skill_id: str) -> Path:
     return Path(rubrics_dir) / f"{skill_id}.yaml"
 

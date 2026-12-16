@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 import yaml
@@ -164,3 +165,52 @@ def test_samples_average_and_spread_widen_tolerance(tmp_path):
     base = {"threshold": {"value": 60.0, "regression_tolerance": 15.0}, "skills": {"s": 80.0}, "spread": {"s": 40.0}}
     assert G.gate({"skills": [{"skill": "s", "score": 45.0}]}, base)["passed"]  # within the 40-point spread
     assert not G.gate({"skills": [{"skill": "s", "score": 35.0}]}, base)["passed"]
+
+
+def _golden_tree(root, rel="skills/evals/golden"):
+    import shutil
+    src = Path(__file__).resolve().parents[2] / "SkilLab-SKILLS"
+    if not (src / "evals/golden/golden.yaml").is_file():
+        pytest.skip("sibling SkilLab-SKILLS checkout not available")
+    dst = root / rel
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(src / "evals/golden", dst)
+    shutil.copytree(src / "skills", root / "skills/skills", dirs_exist_ok=True)
+    shutil.copytree(src / "evals/rubrics", dst.parent / "rubrics", dirs_exist_ok=True)
+    return dst / "golden.yaml"
+
+
+def test_resolve_golden_path_from_any_folder(tmp_path, monkeypatch):
+    monkeypatch.delenv("SKILLAB_GOLDEN_PATH", raising=False)
+    root = tmp_path / "SkilLab"
+    g = _golden_tree(root).resolve()
+    deep = root / "router" / "src"
+    deep.mkdir(parents=True)
+    # unified repo root, a subfolder (walk up), and inside the skills checkout
+    for where in (root, deep, root / "skills"):
+        monkeypatch.chdir(where)
+        assert G.resolve_golden_path().resolve() == g
+    # explicit --golden wins, even if relative
+    monkeypatch.chdir(root)
+    assert G.resolve_golden_path("x/golden.yaml") == Path("x/golden.yaml")
+    # env var beats discovery
+    monkeypatch.setenv("SKILLAB_GOLDEN_PATH", str(GOLDEN))
+    assert G.resolve_golden_path() == GOLDEN
+    monkeypatch.delenv("SKILLAB_GOLDEN_PATH")
+    # package-location fallback: nothing in cwd or its parents
+    empty = tmp_path / "elsewhere"
+    empty.mkdir()
+    monkeypatch.chdir(empty)
+    fake_pkg = root / "test" / "src" / "skillab_test" / "golden.py"
+    monkeypatch.setattr(G, "__file__", str(fake_pkg))
+    assert G.resolve_golden_path().resolve() == g
+
+
+def test_cli_golden_validate_from_unified_root(tmp_path, monkeypatch):
+    monkeypatch.delenv("SKILLAB_GOLDEN_PATH", raising=False)
+    root = tmp_path / "SkilLab"
+    _golden_tree(root)
+    monkeypatch.chdir(root)
+    res = runner.invoke(app, ["golden", "validate"])
+    assert res.exit_code == 0, res.output
+    assert "FAIL" not in res.output
