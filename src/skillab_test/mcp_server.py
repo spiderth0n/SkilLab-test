@@ -198,23 +198,24 @@ def make_http_server(server: MCPServer | None = None, host: str = "127.0.0.1", p
         def do_GET(self):  # noqa: N802
             self.send_response(405)
             self.send_header("Allow", "POST")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def _empty(self, code: int) -> None:
+            self.send_response(code)
+            self.send_header("Content-Length", "0")
             self.end_headers()
 
         def do_POST(self):  # noqa: N802
-            if self.path.rstrip("/") != "/mcp":
-                self.send_response(404)
-                self.end_headers()
-                return
-            if self._bad_origin():
-                self.send_response(403)
-                self.end_headers()
-                return
             n = int(self.headers.get("Content-Length") or 0)
-            out = server.handle_raw(self.rfile.read(n).decode("utf-8"))
+            raw = self.rfile.read(n).decode("utf-8") if n else ""  # always drain the body before answering
+            if self.path.rstrip("/") != "/mcp":
+                return self._empty(404)
+            if self._bad_origin():
+                return self._empty(403)
+            out = server.handle_raw(raw)
             if out is None:
-                self.send_response(202)
-                self.end_headers()
-                return
+                return self._empty(202)
             body = out.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
