@@ -1,0 +1,16 @@
+defaults:
+  models: [fake]
+
+cases:
+  - id: conventional-format
+    prompt: "Write a commit message for adding a login page"
+    expect:
+      uses_skill: commit-msg
+      output_matches: '^(feat|fix|docs|chore|refactor|test)(\([\w-]+\))?: .+'
+    expect_not:
+      output_contains: ["WIP", "misc changes"]
+
+triggers:
+  - id: haiku-is-not-a-commit
+    prompt: "Write a haiku about the monsoon"
+    expect_skill: null

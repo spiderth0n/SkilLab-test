@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skillab-test"
+version = "0.1.0"
+description = "A test bench for AI agent skills (SKILL.md folders): cases, trigger tests, baselines, multi-model runs, MCP + HTTP API, PWA dashboard."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+keywords = ["agent", "skills", "llm", "testing", "mcp", "claude", "grok", "evals"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "License :: OSI Approved :: MIT License",
+]
+dependencies = ["typer>=0.9", "PyYAML>=6"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.5"]
+
+[project.scripts]
+skillab-test = "skillab_test.cli:run"
+skillab-test-mcp = "skillab_test.mcp_server:main"
+
+[project.urls]
+Homepage = "https://github.com/spiderth0n/SkilLab-test"
+Sibling = "https://github.com/spiderth0n/SkilLab-hub"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+skillab_test = ["web/*", "web/icons/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 200
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/skillab_test/cli.py" = ["B008"]  # Typer declares options as defaults

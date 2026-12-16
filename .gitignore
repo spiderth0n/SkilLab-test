@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.skillab/
+skillab-report/
+skillab-demo/
+skillab-result.json
+skillab-junit.xml
+demo-out/
+site/
+replin-out/

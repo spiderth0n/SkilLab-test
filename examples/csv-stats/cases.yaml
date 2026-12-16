@@ -1,0 +1,36 @@
+# Cases for csv-stats. All pass with the offline fake model.
+defaults:
+  models: [fake]
+  runs: 1
+  judge: fake          # the fake judge is a keyword stand-in; use e.g. --judge claude for a real one
+
+cases:
+  - id: summarize-sales
+    prompt: "Summarize data/sales.csv"
+    expect:
+      uses_skill: true
+      calls_script: scripts/stats.py
+      output_contains: ["rows: 5", "amount"]
+      max_steps: 4
+      judge: "mentions the number of rows and the mean"
+    expect_not:
+      output_contains: ["Traceback", "no such file"]
+
+  - id: max-amount
+    prompt: "Give me the max amount in data/sales.csv"
+    expect:
+      calls_script: stats.py
+      output_matches: 'amount: .*max=\d+'
+
+  - id: unrelated-question
+    prompt: "What's the weather in Jaipur?"
+    expect:
+      uses_skill: false
+
+triggers:
+  - id: profile-csv
+    prompt: "Can you profile this csv file: data/sales.csv"
+    expect_skill: true
+  - id: haiku
+    prompt: "Write a haiku about the monsoon"
+    expect_skill: null

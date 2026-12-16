@@ -1,0 +1,93 @@
+name: "SkilLab-test"
+description: "Test an AI agent skill (SKILL.md + cases.yaml) on one or more models and fail the job when it fails or regresses."
+author: "spiderth0n"
+branding:
+  icon: "check-circle"
+  color: "purple"
+
+# Use it from another repo as:
+#   uses: spiderth0n/SkilLab-test@main
+inputs:
+  skill:
+    description: "Path to the skill folder (contains SKILL.md and cases.yaml), relative to the workspace."
+    required: true
+  models:
+    description: "Comma- or space-separated models: fake (offline), grok, claude, gpt, ollama:<model>, provider:model."
+    default: "fake"
+  runs:
+    description: "Attempts per case (pass rate = passed / runs). Empty = cases.yaml default."
+    default: ""
+  baseline:
+    description: "Baseline result JSON to compare with (make one with 'skillab-test test ... --json-out')."
+    default: ""
+  fail-on:
+    description: "auto (regression if a baseline is given, otherwise any failing case), any, regression or never."
+    default: "auto"
+  min-pass-rate:
+    description: "Also fail when the overall pass rate is below this number (0-1)."
+    default: ""
+  judge:
+    description: "Judge model for 'judge' checks (fake or a provider). Empty = cases.yaml default."
+    default: ""
+  junit:
+    description: "Where to write JUnit XML."
+    default: "skillab-junit.xml"
+  report:
+    description: "Folder for the HTML dashboard."
+    default: "skillab-report"
+  python-version:
+    description: "Python used to run SkilLab-test."
+    default: "3.12"
+
+outputs:
+  pass-rate:
+    description: "Overall attempt pass rate (0-1)."
+    value: ${{ steps.run.outputs.pass-rate }}
+  result:
+    description: "Path to the full result JSON (with traces)."
+    value: ${{ steps.run.outputs.result }}
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install SkilLab-test
+      shell: bash
+      run: python -m pip install --quiet "${{ github.action_path }}"
+    - id: run
+      name: Run skill tests
+      shell: bash
+      env:
+        SKILL: ${{ inputs.skill }}
+        MODELS: ${{ inputs.models }}
+        RUNS: ${{ inputs.runs }}
+        BASELINE: ${{ inputs.baseline }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        MIN_RATE: ${{ inputs.min-pass-rate }}
+        JUDGE: ${{ inputs.judge }}
+        JUNIT: ${{ inputs.junit }}
+        REPORT: ${{ inputs.report }}
+        PYTHONIOENCODING: utf-8
+      run: |
+        args=(test "$SKILL" --junit "$JUNIT" --json-out skillab-result.json --report "$REPORT")
+        for m in $(echo "$MODELS" | tr ',' ' '); do args+=(-m "$m"); done
+        [ -n "$RUNS" ] && args+=(--runs "$RUNS")
+        [ -n "$JUDGE" ] && args+=(--judge "$JUDGE")
+        [ -n "$MIN_RATE" ] && args+=(--min-pass-rate "$MIN_RATE")
+        fail_on="$FAIL_ON"
+        if [ "$fail_on" = "auto" ]; then
+          if [ -n "$BASELINE" ]; then fail_on=regression; else fail_on=any; fi
+        fi
+        [ -n "$BASELINE" ] && args+=(--baseline "$BASELINE")
+        args+=(--fail-on "$fail_on")
+        set +e
+        skillab-test "${args[@]}"
+        code=$?
+        set -e
+        if [ -f skillab-result.json ]; then
+          python -c "import json; print('pass-rate=' + str(json.load(open('skillab-result.json'))['summary']['pass_rate']))" >> "$GITHUB_OUTPUT"
+          echo "result=skillab-result.json" >> "$GITHUB_OUTPUT"
+        fi
+        exit $code

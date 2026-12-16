@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#5b3df5">
+  <meta name="description" content="SkilLab-test dashboard: pass rates, traces and baseline diffs for AI agent skills.">
+  <title>SkilLab-test</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"><span>SkilLab<b>-test</b></span></div>
+    <div class="actions">
+      <label class="btn" title="Load result JSON files from your device">Load JSON<input id="file" type="file" accept=".json,application/json" multiple hidden></label>
+      <button class="btn ghost" id="install" hidden>Install</button>
+    </div>
+  </header>
+  <main>
+    <p id="meta" class="muted"></p>
+    <section id="runs" class="runs" aria-label="Runs"></section>
+    <section id="detail" class="detail" hidden>
+      <h2 id="run-title"></h2>
+      <p id="run-sub" class="muted"></p>
+      <div id="models" class="models"></div>
+      <div id="suggestions" class="suggestions"></div>
+      <h3>Cases and triggers</h3>
+      <div class="filters" role="group" aria-label="Filter">
+        <button class="chip on" data-filter="all">All</button>
+        <button class="chip" data-filter="fail">Failing</button>
+        <button class="chip" data-filter="pass">Passing</button>
+      </div>
+      <div id="entries" class="entries"></div>
+      <div id="diff-wrap" hidden><h3>Baseline diff</h3><div id="diff"></div></div>
+    </section>
+    <section id="empty" class="empty" hidden>
+      <h2>No runs yet</h2>
+      <p>Run <code>skillab-test test ./my-skill --report out</code>, or load a result JSON with the button above.</p>
+    </section>
+  </main>
+  <dialog id="trace">
+    <form method="dialog" class="trace-head"><h3 id="trace-title"></h3><button class="btn ghost" aria-label="Close">Close</button></form>
+    <div id="attempts" class="attempt-tabs"></div>
+    <div id="checks" class="checks"></div>
+    <ol id="steps" class="steps"></ol>
+    <h4>Final output</h4>
+    <pre id="final"></pre>
+  </dialog>
+  <footer class="muted">SkilLab-test - part of SkilLab: <a href="https://github.com/spiderth0n/SkilLab-test">SkilLab-test</a> and <a href="https://github.com/spiderth0n/SkilLab-hub">SkilLab-hub</a></footer>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

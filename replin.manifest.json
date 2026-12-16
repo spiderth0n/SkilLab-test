@@ -1,0 +1,225 @@
+{
+  "name": "skillab-test",
+  "version": "0.1.0",
+  "description": "Test AI agent skills (SKILL.md folders): run cases on several models, trigger tests, baselines, explanations and suggestions.",
+  "transport": "stdio",
+  "command": "python",
+  "args": [
+    "-m",
+    "skillab_test.mcp_server"
+  ],
+  "env": {
+    "SKILLAB_HOME": "./.skillab"
+  },
+  "tools": [
+    {
+      "name": "run_tests",
+      "description": "Run a skill's cases.yaml (prompts + expectations) through an agent loop on one or more models. Returns pass rates, the first failing step per case, and suggestions.",
+      "parameters": [
+        {
+          "name": "skill",
+          "type": "string",
+          "description": "Skill folder path or skill name",
+          "required": true
+        },
+        {
+          "name": "models",
+          "type": "array",
+          "description": "Models, e.g. [\"fake\"] (offline), [\"grok\", \"claude\"], [\"ollama:llama3.1\"]",
+          "required": false
+        },
+        {
+          "name": "runs",
+          "type": "integer",
+          "description": "runs",
+          "required": false
+        },
+        {
+          "name": "only",
+          "type": "array",
+          "description": "case ids or 1-based numbers",
+          "required": false
+        },
+        {
+          "name": "judge",
+          "type": "string",
+          "description": "judge model, e.g. fake or claude",
+          "required": false
+        },
+        {
+          "name": "failed_only",
+          "type": "boolean",
+          "description": "rerun only the cases that failed last time",
+          "required": false
+        },
+        {
+          "name": "execute",
+          "type": "boolean",
+          "description": "run skill scripts (default true; in a temp copy)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "run_trigger_tests",
+      "description": "Give the agent every skill in a folder and check which skill (or none) it picks for each prompt in triggers.yaml.",
+      "parameters": [
+        {
+          "name": "skills",
+          "type": "string",
+          "description": "skills",
+          "required": true
+        },
+        {
+          "name": "cases",
+          "type": "string",
+          "description": "cases",
+          "required": false
+        },
+        {
+          "name": "models",
+          "type": "array",
+          "description": "Models, e.g. [\"fake\"] (offline), [\"grok\", \"claude\"], [\"ollama:llama3.1\"]",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "list_results",
+      "description": "List saved test runs, newest first.",
+      "parameters": [
+        {
+          "name": "limit",
+          "type": "integer",
+          "description": "limit",
+          "required": false
+        },
+        {
+          "name": "skill",
+          "type": "string",
+          "description": "skill",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "get_result",
+      "description": "Get one saved run ('latest', a run id or prefix). Set full=true for complete traces.",
+      "parameters": [
+        {
+          "name": "run",
+          "type": "string",
+          "description": "run",
+          "required": false
+        },
+        {
+          "name": "full",
+          "type": "boolean",
+          "description": "full",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "explain_case",
+      "description": "Explain why a case failed: failed checks, first failing step, trace outline and advice.",
+      "parameters": [
+        {
+          "name": "run",
+          "type": "string",
+          "description": "run",
+          "required": false
+        },
+        {
+          "name": "case",
+          "type": "string",
+          "description": "case id or 1-based number",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "compare_baseline",
+      "description": "Compare a run with the skill's saved baseline (or another run) and report improvements and regressions.",
+      "parameters": [
+        {
+          "name": "current",
+          "type": "string",
+          "description": "current",
+          "required": false
+        },
+        {
+          "name": "baseline",
+          "type": "string",
+          "description": "baseline",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "save_baseline",
+      "description": "Save a run as the baseline for its skill.",
+      "parameters": [
+        {
+          "name": "run",
+          "type": "string",
+          "description": "run",
+          "required": false
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "description": "path",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "lint_skill",
+      "description": "Static warnings for a skill (vague description, missing scripts, no cases.yaml...).",
+      "parameters": [
+        {
+          "name": "skill",
+          "type": "string",
+          "description": "skill",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "list_skills",
+      "description": "Skills found under the server's working folder.",
+      "parameters": []
+    },
+    {
+      "name": "suggest",
+      "description": "Next options for the latest run.",
+      "parameters": [
+        {
+          "name": "run",
+          "type": "string",
+          "description": "run",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "chat",
+      "description": "Plain-language requests, e.g. 'test my pdf skill on grok', 'why did case 2 fail?', or a number to pick a suggestion.",
+      "parameters": [
+        {
+          "name": "message",
+          "type": "string",
+          "description": "message",
+          "required": true
+        },
+        {
+          "name": "session",
+          "type": "string",
+          "description": "session",
+          "required": false
+        }
+      ]
+    }
+  ]
+}

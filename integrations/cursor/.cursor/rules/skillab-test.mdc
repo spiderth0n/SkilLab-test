@@ -1,0 +1,11 @@
+---
+description: How to test agent skills (SKILL.md + cases.yaml) with skillab-test
+globs: ["**/SKILL.md", "**/cases.yaml", "**/triggers.yaml"]
+alwaysApply: false
+---
+
+- After changing a SKILL.md or cases.yaml, run `skillab-test test <skill-folder>` (or call the `run_tests` MCP tool).
+- When a case fails, run `skillab-test explain <case-id>` (MCP: `explain_case`) and fix the cause it names.
+- Keep descriptions specific: say what the skill does and "Use when ...". Run `skillab-test trigger <folder>` to check selection.
+- Before finishing, run `skillab-test test <skill-folder> --baseline auto --fail-on regression`.
+- Show the user the `suggestions` list from the result as next options.

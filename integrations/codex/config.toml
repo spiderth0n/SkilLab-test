@@ -1,0 +1,5 @@
+# Merge into ~/.codex/config.toml
+[mcp_servers.skillab-test]
+command = "skillab-test-mcp"
+args = []
+env = { SKILLAB_HOME = ".skillab" }

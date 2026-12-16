@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check .
+
+  test:
+    name: test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.12", "3.13"]
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Tests (offline, fake provider)
+        run: python -m pytest -q --cov=skillab_test --cov-report=term
+      - name: CLI smoke test
+        shell: bash
+        run: |
+          skillab-test test examples/csv-stats
+          skillab-test test examples/pdf-helper --fail-on never
+          skillab-test demo --out demo-out
+
+  action:
+    name: action.yml self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Passing skill vs its committed baseline
+        uses: ./
+        with:
+          skill: examples/csv-stats
+          baseline: examples/baselines/csv-stats.json
+      - name: Regression gate must fail (pdf-helper vs a baseline where it passed)
+        id: gate
+        continue-on-error: true
+        uses: ./
+        with:
+          skill: examples/pdf-helper
+          baseline: examples/baselines/pdf-helper-tightened.json
+          report: gate-report
+      - name: Check the gate failed
+        shell: bash
+        run: |
+          echo "gate outcome: ${{ steps.gate.outcome }}"
+          test "${{ steps.gate.outcome }}" = "failure"

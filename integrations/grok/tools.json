@@ -1,0 +1,235 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "run_tests",
+      "description": "Run a skill's cases.yaml (prompts + expectations) through an agent loop on one or more models. Returns pass rates, the first failing step per case, and suggestions.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string",
+            "description": "Skill folder path or skill name"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Models, e.g. [\"fake\"] (offline), [\"grok\", \"claude\"], [\"ollama:llama3.1\"]"
+          },
+          "runs": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "only": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "case ids or 1-based numbers"
+          },
+          "judge": {
+            "type": "string",
+            "description": "judge model, e.g. fake or claude"
+          },
+          "failed_only": {
+            "type": "boolean",
+            "description": "rerun only the cases that failed last time"
+          },
+          "execute": {
+            "type": "boolean",
+            "description": "run skill scripts (default true; in a temp copy)"
+          }
+        },
+        "required": [
+          "skill"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "run_trigger_tests",
+      "description": "Give the agent every skill in a folder and check which skill (or none) it picks for each prompt in triggers.yaml.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "skills": {
+            "type": "string"
+          },
+          "cases": {
+            "type": "string"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Models, e.g. [\"fake\"] (offline), [\"grok\", \"claude\"], [\"ollama:llama3.1\"]"
+          }
+        },
+        "required": [
+          "skills"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_results",
+      "description": "List saved test runs, newest first.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer"
+          },
+          "skill": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_result",
+      "description": "Get one saved run ('latest', a run id or prefix). Set full=true for complete traces.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string"
+          },
+          "full": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "explain_case",
+      "description": "Explain why a case failed: failed checks, first failing step, trace outline and advice.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string"
+          },
+          "case": {
+            "type": "string",
+            "description": "case id or 1-based number"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "compare_baseline",
+      "description": "Compare a run with the skill's saved baseline (or another run) and report improvements and regressions.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "string"
+          },
+          "baseline": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "save_baseline",
+      "description": "Save a run as the baseline for its skill.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "lint_skill",
+      "description": "Static warnings for a skill (vague description, missing scripts, no cases.yaml...).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_skills",
+      "description": "Skills found under the server's working folder.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "suggest",
+      "description": "Next options for the latest run.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "chat",
+      "description": "Plain-language requests, e.g. 'test my pdf skill on grok', 'why did case 2 fail?', or a number to pick a suggestion.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "session": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      }
+    }
+  }
+]

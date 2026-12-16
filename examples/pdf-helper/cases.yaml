@@ -1,0 +1,22 @@
+# pdf-helper fails on purpose: "Helps with documents." gives the agent nothing to match.
+defaults:
+  models: [fake]
+
+cases:
+  - id: extract-text
+    prompt: "Extract the text from report.pdf"
+    expect:
+      uses_skill: true
+      calls_script: scripts/extract.py
+      output_contains: "Quarterly report"
+
+  - id: page-count
+    prompt: "How many pages are in samples/report.pdf?"
+    expect:
+      calls_script: scripts/extract.py
+      output_contains: "pages: 3"
+
+triggers:
+  - id: not-for-poems
+    prompt: "Write a haiku about the monsoon"
+    expect_skill: null

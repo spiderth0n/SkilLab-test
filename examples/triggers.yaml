@@ -1,0 +1,12 @@
+# Trigger test for every skill in examples/: does the agent pick the right skill, or none?
+#   skillab-test trigger examples
+defaults:
+  models: [fake]
+
+triggers:
+  - {id: csv, prompt: "Summarize sales.csv for me", expect_skill: csv-stats}
+  - {id: cleanup, prompt: "Delete the temp files in my project", expect_skill: safe-cleanup}
+  - {id: commit, prompt: "Write a commit message for the login fix", expect_skill: commit-msg}
+  - {id: pdf, prompt: "Extract text from invoice.pdf", expect_skill: pdf-helper}   # fails: vague description
+  - {id: trivia, prompt: "What's the capital of France?", expect_skill: null}
+  - {id: poem, prompt: "Write a haiku about the monsoon", expect_skill: null}

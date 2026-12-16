@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "skillab-test": {
+      "command": "skillab-test-mcp",
+      "args": [],
+      "env": {
+        "SKILLAB_HOME": ".skillab"
+      }
+    }
+  }
+}

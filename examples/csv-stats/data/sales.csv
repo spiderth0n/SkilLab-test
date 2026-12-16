@@ -1,0 +1,6 @@
+region,month,amount,units
+north,jan,1200,10
+south,jan,800,7
+north,feb,1500,12
+south,feb,950,8
+west,feb,400,3
