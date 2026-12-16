@@ -81,8 +81,10 @@ def test_threshold_and_gate():
     assert G.threshold_from([10, 20, 30, 40, 50]) == 40.0  # floor wins
     assert G.threshold_from([80, 90, 100, 70]) == 72.5
     base = {"threshold": {"value": 60.0, "regression_tolerance": 10.0}, "skills": {"old": 90.0}}
-    v = G.gate({"skills": [{"skill": "new", "score": 65.0}, {"skill": "old", "score": 75.0}, {"skill": "bad", "score": 30.0}]}, base)
-    assert [x["passed"] for x in v["skills"]] == [True, False, False] and not v["passed"]
+    base["skills"]["weak"] = 50.0
+    v = G.gate({"skills": [{"skill": "new", "score": 65.0}, {"skill": "old", "score": 75.0}, {"skill": "bad", "score": 30.0},
+                           {"skill": "weak", "score": 45.0}]}, base)
+    assert [x["passed"] for x in v["skills"]] == [True, False, False, True] and not v["passed"]
     assert "regressed" in v["skills"][1]["reasons"][0]
 
 
@@ -118,10 +120,10 @@ def test_cli_validate_run_baseline_gate(tmp_path):
     b = json.loads(base.read_text())
     assert b["kind"] == "skillab-golden-baseline" and b["threshold"]["value"] >= 40
     assert runner.invoke(app, ["golden", "score", str(out), "--rescore", "--golden", str(GOLDEN)]).exit_code == 0
-    # commit-msg scores above the floor, so it passes; raise the bar and it must fail
+    # commit-msg is a golden skill: it passes at its own baseline score, and fails once the baseline is far above it
     gate = ["golden", "gate", "--golden", str(GOLDEN), "--baseline", str(base), "--skill", "commit-msg", "--out", str(tmp_path / "g.json")]
     assert runner.invoke(app, gate).exit_code == 0
-    b["threshold"]["value"] = 99.0
+    b["skills"]["commit-msg"] = 100.0
     base.write_text(json.dumps(b))
     res = runner.invoke(app, gate)
     assert res.exit_code == 1 and "FAIL commit-msg" in res.output

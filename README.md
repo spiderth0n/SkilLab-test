@@ -215,7 +215,7 @@ Run these from the root of a SkilLab-SKILLS checkout (defaults point at `evals/g
   provider spec (`claude`, `anthropic:<model>`, `openai:<model>`...) works too. The judge defaults to the same model.
   `fake` replies with each skill's "Example output" block, for offline tests ([`examples/golden`](examples/golden)).
 - **Judge sanity check:** every run grades a canned refusal against all judge criteria and reports the false-pass rate.
-- **Ship threshold:** `max(floor 40, P25 of the golden per-skill scores - 5)`, and a golden skill may not drop more than
+- **Ship threshold:** `max(floor 40, P25 of the golden per-skill scores - 5)` for new skills; a changed golden skill may not drop more than
   10 points below its own baseline score. Rationale and limits: SkilLab-SKILLS `evals/golden/README.md`.
 
 ## Results and the dashboard

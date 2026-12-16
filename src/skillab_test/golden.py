@@ -6,8 +6,8 @@ message, and the model's single reply is scored against the rubric's weighted cr
 answers pass/fail in JSON. An input scores sum(weight of passed criteria) / sum(weight of applicable criteria) * 100;
 a skill scores the mean of its inputs; the golden score is the mean of the skill scores.
 
-The gate: a new or changed skill ships only if its score is at least the baseline threshold (see threshold_from), and a
-golden skill must also not fall more than the regression tolerance below its own baseline score.
+The gate: a new skill (not in the baseline) ships only if its score is at least the baseline threshold (see
+threshold_from); a changed golden skill ships only if it stays within the regression tolerance of its own baseline score.
 """
 
 from __future__ import annotations
@@ -537,10 +537,11 @@ def gate(results: dict, baseline: dict) -> dict:
     verdicts = []
     for s in results["skills"]:
         reasons = []
-        if s["score"] < thr:
-            reasons.append(f"score {s['score']:.1f} < threshold {thr:.1f}")
         base = baseline.get("skills", {}).get(s["skill"])
-        if base is not None and s["score"] < float(base) - tol:
+        if base is None:  # a new skill: must reach the ship threshold
+            if s["score"] < thr:
+                reasons.append(f"score {s['score']:.1f} < threshold {thr:.1f}")
+        elif s["score"] < float(base) - tol:  # a golden skill: must not regress beyond the tolerance
             reasons.append(f"score {s['score']:.1f} regressed more than {tol:.0f} points from its baseline {float(base):.1f}")
         verdicts.append({"skill": s["skill"], "score": s["score"], "baseline": base, "passed": not reasons, "reasons": reasons})
     return {"threshold": thr, "regression_tolerance": tol, "passed": all(v["passed"] for v in verdicts), "skills": verdicts}
