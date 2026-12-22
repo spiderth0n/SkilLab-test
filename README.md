@@ -8,7 +8,7 @@ tells you what to do next.
 Part of **SkilLab**, a family of repos for agent skills:
 - **SkilLab-test** (this repo): test, debug and compare skills.
 - [**SkilLab-hub**](https://github.com/spiderth0n/SkilLab-hub): convert skills between formats and keep a library.
-- SkilLab-SKILLS: a curated skill collection (coming later).
+- [**SkilLab-SKILLS**](https://github.com/spiderth0n/SkilLab-SKILLS): the shared skill collection, 1,335 skills in four tiers (handy, coding, architecture, sentinel).
 
 Live demo dashboard (offline fake model): https://spiderth0n.github.io/SkilLab-test/
 
