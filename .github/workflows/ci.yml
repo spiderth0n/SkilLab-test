@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, SkilLab-test-V1]
   pull_request:
   workflow_dispatch:
 
