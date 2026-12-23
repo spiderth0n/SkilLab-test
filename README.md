@@ -200,7 +200,7 @@ skillab-test golden validate                       # golden.yaml + every rubric 
 skillab-test golden run -m ollama:qwen2.5:1.5b     # run + score the golden set -> golden-results.json
 skillab-test golden score golden-results.json      # per-skill and per-tier breakdown (--rescore re-checks deterministic criteria)
 skillab-test golden baseline golden-results.json   # write evals/golden/baseline.json with the ship threshold
-skillab-test golden gate --skill my-new-skill      # score new/changed skills; exit 1 below the threshold
+skillab-test qg --skill my-new-skill      # score new/changed skills; exit 1 below the threshold
 skillab-test golden init skills/handy/x/my-new-skill --out evals/rubrics/my-new-skill.yaml   # scaffold a rubric
 ~~~
 

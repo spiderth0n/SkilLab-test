@@ -122,13 +122,13 @@ def test_cli_validate_run_baseline_gate(tmp_path):
     assert b["kind"] == "skillab-golden-baseline" and b["threshold"]["value"] >= 40
     assert runner.invoke(app, ["golden", "score", str(out), "--rescore", "--golden", str(GOLDEN)]).exit_code == 0
     # commit-msg is a golden skill: it passes at its own baseline score, and fails once the baseline is far above it
-    gate = ["golden", "gate", "--golden", str(GOLDEN), "--baseline", str(base), "--skill", "commit-msg", "--out", str(tmp_path / "g.json")]
+    gate = ["qg", "--golden", str(GOLDEN), "--baseline", str(base), "--skill", "commit-msg", "--out", str(tmp_path / "g.json")]
     assert runner.invoke(app, gate).exit_code == 0
     b["skills"]["commit-msg"] = 100.0
     base.write_text(json.dumps(b))
     res = runner.invoke(app, gate)
     assert res.exit_code == 1 and "FAIL commit-msg" in res.output
-    res = runner.invoke(app, ["golden", "gate", "--golden", str(GOLDEN), "--baseline", str(base), "--skill", "nope"])
+    res = runner.invoke(app, ["qg", "--golden", str(GOLDEN), "--baseline", str(base), "--skill", "nope"])
     assert res.exit_code == 1 and "no rubric" in res.output
 
 

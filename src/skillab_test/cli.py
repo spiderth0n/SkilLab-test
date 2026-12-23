@@ -371,7 +371,7 @@ def golden_run(golden: str = typer.Option(None, "--golden"), model: str = typer.
     Path(out).write_text(json.dumps(res, indent=2), encoding="utf-8")
     _print_summary(res)
     typer.echo(f"results: {out}")
-    typer.echo(suggestions_block([f"skillab-test golden score {out}", f"skillab-test golden baseline {out}", "skillab-test golden gate --skill <id>"]))
+    typer.echo(suggestions_block([f"skillab-test golden score {out}", f"skillab-test golden baseline {out}", "skillab-test qg --skill <id>"]))
 
 
 @golden_app.command("score")
@@ -424,12 +424,12 @@ def golden_baseline(results: str = typer.Argument("golden-results.json"), golden
     typer.echo(f"baseline {b['score']:.1f} / 100, ship threshold {b['threshold']['value']:.1f} ({b['threshold']['rule']}) -> {target}")
 
 
-@golden_app.command("gate")
-def golden_gate(skill: list[str] = typer.Option(..., "--skill", help="Skill id(s) to gate; each needs <rubrics>/<id>.yaml"),
+@app.command("qg")
+def qg(skill: list[str] = typer.Option(..., "--skill", help="Skill id(s) to gate; each needs <rubrics>/<id>.yaml"),
                 golden: str = typer.Option(None, "--golden"), baseline: str = typer.Option(None, "--baseline"),
                 model: str = typer.Option(None, "--model", "-m", help="Default: the baseline's model"), judge: str = typer.Option(None, "--judge"),
-                out: str = typer.Option("golden-gate.json", "--out"), as_json: bool = typer.Option(False, "--json")) -> None:
-    """Score new or changed skills and fail (exit 1) unless each meets the baseline's ship threshold."""
+                out: str = typer.Option("qg.json", "--out"), as_json: bool = typer.Option(False, "--json")) -> None:
+    """QG (Quality Gate): score new or changed skills and fail (exit 1) unless each meets the baseline's ship threshold."""
     from .golden import GoldenError, find_skill_dir, gate, load_golden, load_rubric, resolve_golden_path, rubric_path, run_rubrics, stderr_log, validate_rubric
 
     g = load_golden(resolve_golden_path(golden))
