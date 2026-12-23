@@ -1,9 +1,9 @@
 # SkilLab-test
 
-**A test bench for AI agent skills.** A skill is a folder with a `SKILL.md` (YAML frontmatter with `name` and
+I built SkilLab-test as a test bench for AI agent skills. A skill is a folder with a `SKILL.md` (YAML frontmatter with `name` and
 `description`, then markdown instructions) plus optional scripts and resources, as in Anthropic's Claude Skills format.
 SkilLab-test runs a skill through a real agent loop on one or more models, records every step, scores the run, and
-tells you what to do next.
+tells you what to do next. I made the fake model the default, so the tests, the demo and CI run offline with no keys.
 
 Part of **SkilLab**, a family of repos for agent skills:
 - **SkilLab-test** (this repo): test, debug and compare skills.
@@ -42,7 +42,7 @@ Next options:
 - **Suggestions everywhere.** Every command (CLI, HTTP API, MCP, chat) returns a short list of next options, such as
   "rerun failed cases", "tighten description: <text>", "add a negative trigger case", "compare with baseline".
 - **Conversational mode.** `skillab-test chat` understands "test my pdf skill on grok and claude" or "why did case 3 fail?".
-- **Works offline.** A deterministic fake model makes the tests, the demo and CI free and network-free.
+- **Works offline.** A deterministic fake model keeps the tests, the demo and CI free and network-free.
 - **Outputs.** JSON (with traces), JUnit XML, and a static HTML dashboard that is an installable, offline-capable PWA.
 - **Any agent, any platform.** CLI, Python library, MCP server (stdio and Streamable HTTP), and a local HTTP/JSON API
   with an OpenAPI spec. Drop-in files for AGENTS.md, Claude, Cursor, Codex, Gemini CLI, Grok and ChatGPT. Windows, macOS

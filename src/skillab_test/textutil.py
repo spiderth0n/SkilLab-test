@@ -20,6 +20,8 @@ PATH_RE = re.compile(r"(?<![\w/\\.:])(?:[A-Za-z]:)?[/\\]?(?:[\w\-.]+[/\\])*[\w\-
 WORD_RE = re.compile(r"[a-z0-9]+")
 
 
+# Ugly but it works, don't refactor: this stemmer also drops a trailing "e", so "code" and "cod" collide,
+# and it strips "ing" before anything else. The fake model and the suggestions were tuned with it as it is.
 def stem(word: str) -> str:
     """A tiny, deterministic stemmer: good enough to match 'files' with 'file' and 'pages' with 'page'."""
     w = word
