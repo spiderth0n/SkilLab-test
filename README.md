@@ -2,8 +2,8 @@
 
 I built SkilLab-test as a test bench for AI agent skills. A skill is a folder with a `SKILL.md` (YAML frontmatter with `name` and
 `description`, then markdown instructions) plus optional scripts and resources, as in Anthropic's Claude Skills format.
-SkilLab-test runs a skill through a real agent loop on one or more models, records every step, scores the run, and
-tells you what to do next. I made the fake model the default, so the tests, the demo and CI run offline with no keys.
+I built it to run a skill through a real agent loop on one or more models, record every step, score the run, and
+tell you what to do next. I made the fake model the default, so the tests, the demo and CI run offline with no keys.
 
 Part of **SkilLab**, a family of repos for agent skills:
 - **SkilLab-test** (this repo): test, debug and compare skills.
@@ -29,17 +29,17 @@ Next options:
   5. test on grok and claude (needs XAI_API_KEY / ANTHROPIC_API_KEY)
 ~~~
 
-## What it does
+## What I built into it
 
 - **Case tests.** `cases.yaml` lists prompts with expectations and anti-expectations: uses the skill (or not), calls
   script X, asks before a destructive action, output contains or matches a pattern, reads a resource, step budget, and
   an optional LLM-judge rubric.
-- **Full traces.** Every model message and tool call is recorded. Failures point at the **first failing step**.
+- **Full traces.** I recorded every model message and tool call. Failures point at the **first failing step**.
 - **Pass rates per case and per model.** Run each case N times (`--runs`) on several models (`-m fake -m grok -m claude`).
-- **Trigger testing.** Give the agent several skills and check it picks the right one, or none. This catches vague
+- **Trigger testing.** Give the agent several skills and check it picks the right one, or none. I added this to catch vague
   descriptions, the most common reason a skill "doesn't work".
 - **Baselines.** Save a run, edit the skill, rerun, and see what improved or regressed. CI can fail on regressions.
-- **Suggestions everywhere.** Every command (CLI, HTTP API, MCP, chat) returns a short list of next options, such as
+- **Suggestions everywhere.** I made every command (CLI, HTTP API, MCP, chat) return a short list of next options, such as
   "rerun failed cases", "tighten description: <text>", "add a negative trigger case", "compare with baseline".
 - **Conversational mode.** `skillab-test chat` understands "test my pdf skill on grok and claude" or "why did case 3 fail?".
 - **Works offline.** A deterministic fake model keeps the tests, the demo and CI free and network-free.
@@ -127,7 +127,7 @@ triggers:                             # selection-only tests (stop as soon as a 
 
 1. The agent gets a system prompt listing every available skill (name + description) and four tools:
    `use_skill(name)`, `read_resource(path)`, `run_script(script, args)` and `ask_user(question)`.
-2. The model decides what to do. Scripts run **in a temporary copy of the skill folder** (never in place), with the
+2. The model decides what to do. I ran scripts **in a temporary copy of the skill folder** (never in place), with the
    current Python for `.py`, bash for `.sh`, node for `.js`, PowerShell for `.ps1`; `--no-exec` records calls without
    running anything. `ask_user` returns the case's `user_reply`.
 3. The loop ends at a final answer or the step limit. Checks score the trace; the first failing step is recorded.
@@ -149,7 +149,7 @@ read this; pass an explicit model (`-m xai:<model>`) or set the env var. HTTP us
 
 ### The fake model (what the demo and tests use)
 
-The fake is a stand-in, not a model. It is deterministic and documented so results are predictable:
+I built the fake as a stand-in, not a model. I made it deterministic and documented it so results are predictable:
 1. It picks the skill whose name and description share the most content words with the prompt (at least 2, after
    light stemming); otherwise it answers directly. That is why "Helps with documents." never gets picked.
 2. After loading a skill, if the instructions mention confirming and the prompt sounds destructive (delete, clean,
@@ -157,7 +157,7 @@ The fake is a stand-in, not a model. It is deterministic and documented so resul
 3. It runs every `scripts/...` path the instructions mention, in order, passing file paths from the prompt.
 4. Its final answer is the scripts' output plus the first code block under an "Example output" heading.
 
-The fake judge passes a rubric when at least half of its content words appear in the output. Both are there to make
+The fake judge passes a rubric when at least half of its content words appear in the output. I added both to make
 the pipeline testable offline; use real models to measure real behaviour.
 
 ## Baselines and CI
@@ -247,7 +247,7 @@ you> save as baseline
 you> compare with baseline
 ~~~
 
-Requests are parsed by an offline rule-based intent parser (test, explain, rerun failed, compare, save baseline,
+I parsed requests with an offline rule-based intent parser (test, explain, rerun failed, compare, save baseline,
 trigger, list results/skills, report, lint, suggestions, help; model words like grok, claude, gpt, ollama, fake).
 Type a number to pick a suggestion. Set `SKILLAB_CHAT_MODEL=claude` (or any `-m` value) to let a model interpret
 requests first; it falls back to the rules if the model fails. Chat is also available as `POST /v1/chat` and as the
@@ -300,7 +300,7 @@ The Android/iOS targets produce host-app starter code, as described in Replin's 
 
 ## Security notes
 
-- Skill scripts are code. SkilLab-test runs them in a temporary copy of the skill, but with your user's permissions
+- Skill scripts are code. I ran them in a temporary copy of the skill, but with your user's permissions
   and network. Use `--no-exec` for skills you don't trust, or run inside a container.
 - The HTTP API and the MCP HTTP transport bind to 127.0.0.1. If you expose the API, set `SKILLAB_API_TOKEN` (bearer
   token). The MCP HTTP transport rejects browser requests from non-localhost origins but has no token of its own; keep
