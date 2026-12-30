@@ -15,3 +15,8 @@ skillab-junit.xml
 demo-out/
 site/
 replin-out/
+
+# Local secrets and settings: never commit these
+.env
+.env.*
+!.env.example
