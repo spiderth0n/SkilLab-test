@@ -1,9 +1,11 @@
 # SkilLab-test
 
+> **V2 documentation** for branch `SkilLab-test-V2`. Stable core is `main`; V2 changes reach it only through pull requests. See [SkilLab branches](https://github.com/spiderth0n/SkilLab/blob/SkilLabV2/docs/BRANCHES.md) and [installation on every OS](https://github.com/spiderth0n/SkilLab/blob/SkilLabV2/docs/INSTALL.md).
+
 I built SkilLab-test as a test bench for AI agent skills. A skill is a folder with a `SKILL.md` (YAML frontmatter with `name` and
 `description`, then markdown instructions) plus optional scripts and resources, as in Anthropic's Claude Skills format.
 I built it to run a skill through a real agent loop on one or more models, record every step, score the run, and
-tell you what to do next. I made the fake model the default, so the tests, the demo and CI run offline with no keys.
+tell you what to do next. I made the fake model the default for **SkilLab-test**, so the tests, the demo and CI run offline with no keys. This is separate from SkilLab-Router V2, which auto-selects a real model by default.
 
 Part of **SkilLab**, a family of repos for agent skills:
 - **SkilLab-test** (this repo): test, debug and compare skills.
@@ -51,8 +53,8 @@ Next options:
 ## Quick start
 
 ~~~bash
-pip install git+https://github.com/spiderth0n/SkilLab-test
-git clone https://github.com/spiderth0n/SkilLab-test && cd SkilLab-test   # for the examples
+pip install "git+https://github.com/spiderth0n/SkilLab-test@SkilLab-test-V2"
+git clone -b SkilLab-test-V2 https://github.com/spiderth0n/SkilLab-test && cd SkilLab-test   # for the examples
 
 skillab-test test examples/csv-stats          # all pass
 skillab-test test examples/pdf-helper         # fails on purpose (vague description)
@@ -193,7 +195,7 @@ This repo's CI runs the action on itself, including a run that must fail the reg
 
 `skillab-test golden` scores skills the way a person would grade them: each skill gets 1-3 realistic inputs and weighted,
 checkable criteria (a *rubric*), runs once per input against a real model, and gets a 0-100 score. The SkilLab golden set
-(20 skills, all four tiers) and its baseline live in SkilLab-SKILLS under [`evals/`](https://github.com/spiderth0n/SkilLab-SKILLS/tree/main/evals).
+(20 skills, all four tiers) and its baseline live in SkilLab-SKILLS under [`evals/`](https://github.com/spiderth0n/SkilLab-SKILLS/tree/SkilLab-SKILLS-V2/evals).
 
 ~~~bash
 skillab-test golden validate                       # golden.yaml + every rubric is well formed
@@ -278,25 +280,14 @@ Grok and ChatGPT are in [`integrations/`](integrations/README.md).
 
 - Windows, macOS, Linux: CI runs the full suite on all three with Python 3.11, 3.12 and 3.13. Paths use `pathlib`,
   scripts run without a shell, and console output is ASCII.
-- Android: in Termux, `pkg install python && pip install git+https://github.com/spiderth0n/SkilLab-test` should work
+- Android: in Termux, `pkg install python && pip install "git+https://github.com/spiderth0n/SkilLab-test@SkilLab-test-V2"` should work
   (pure Python, two dependencies: Typer and PyYAML). Not tested on a device.
 - Phones and tablets: the dashboard is a responsive PWA; host it (GitHub Pages, `skillab-test serve`) and "Add to
   Home screen".
 
 ## Package it with Replin
 
-[Replin](https://github.com/spiderth0n/Replin) turns an MCP server into plugins for Claude Desktop, generic MCP clients,
-Android and iOS. The manifest is at `replin/sample-manifest.json` (and `replin.manifest.json`):
-
-~~~bash
-pip install git+https://github.com/spiderth0n/SkilLab-test git+https://github.com/spiderth0n/Replin
-replin convert replin/sample-manifest.json --target claude_desktop --out dist
-replin convert replin/sample-manifest.json --target generic_mcp    --out dist
-replin convert replin/sample-manifest.json --target android_shell  --out dist
-replin convert replin/sample-manifest.json --target ios_shell      --out dist
-~~~
-
-The Android/iOS targets produce host-app starter code, as described in Replin's README.
+Use [Replin](https://github.com/spiderth0n/Replin) with `replin/sample-manifest.json` (also `replin.manifest.json`) to turn this MCP server into plugins for Claude Desktop, generic MCP clients, Android and iOS. Commands: [Packaging with Replin](https://github.com/spiderth0n/SkilLab/blob/SkilLabV2/docs/INSTALL.md#package-a-component-with-replin).
 
 ## Security notes
 
@@ -349,11 +340,7 @@ python scripts/make_baselines.py           # regenerate examples/baselines
 
 ## Quality gates
 
-This repo is part of the [SkilLab project](https://github.com/users/spiderth0n/projects/2). Every SkilLab repo requires a
-`nightly-gate / status` check on `main`: it fails when the project's nightly real-provider run (SkilLab-Router
-`nightly.yml`) is failing or more than 26 hours old. Add the `nightly-override` label to a pull request to bypass it
-(for example, a PR that fixes the nightly). Full rules, the rulesets and the board sync:
-[SkilLab-Router README, "Quality gates"](https://github.com/spiderth0n/SkilLab-Router#quality-gates).
+Pull requests into stable `main` require the `nightly-gate / status` check. See the [shared quality gate rules](https://github.com/spiderth0n/SkilLab-Router/blob/SkilLab-Router-V2/README.md#quality-gates).
 
 ## License
 

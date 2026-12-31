@@ -3,7 +3,7 @@
 This project uses [SkilLab-test](https://github.com/spiderth0n/SkilLab-test) to test agent skills
 (folders with a SKILL.md and a cases.yaml).
 
-- Install: `pip install git+https://github.com/spiderth0n/SkilLab-test`
+- Install: `pip install "git+https://github.com/spiderth0n/SkilLab-test@SkilLab-test-V2"`
 - After editing any SKILL.md or cases.yaml, run `skillab-test test <skill-folder> --json` and read `data.summary`.
 - If a case fails, run `skillab-test explain <case-id> --json`: it gives the first failing step, the trace and advice.
 - Before finishing, compare with the baseline: `skillab-test test <skill-folder> --baseline auto --fail-on regression`.
